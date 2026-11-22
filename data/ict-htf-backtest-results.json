@@ -112,5 +112,11 @@
     },
     "trades": 9
   },
-  "buyAndHoldFinalEquity": 1666.9852974646094
+  "buyAndHoldFinalEquity": 1666.9852974646094,
+  "codeReviewNotes": [
+    {
+      "date": "2026-11-22",
+      "note": "TradingView fetches for QQQ/GLD/EFA/IWM failed repeatedly this week (session restarts cut off the call 5 days running, Nov 18-22) -- no new instrument added, still SPY-only. Used the day instead to review htfIct.ts/htfStrategies.ts correctness on existing SPY data (zero external dependency): (1) findOrderBlocks' backward-scan-for-opposite-candle has no explicit distance cap, which is theoretically loose, but on SPY weekly data it never actually reaches far -- median 1 bar back, max 9, 0% over 10 bars -- so not a practical problem here, just a theoretical one worth re-checking once a second instrument is added. (2) Checked whether monthly bias can flip between an order block forming and it later getting retested (Strategy A filters candidates using bias AT OB-FORMATION TIME, not at retest/entry time) -- on SPY, bias never flipped from one real direction to the opposite by retest time, but it DID reset to null (no active bias) in 47 of 148 qualifying retested cases (32%) -- meaning roughly a third of Strategy A's trades enter on a bias signal that had already gone stale/undetermined by the time of actual entry, even though it was valid when the OB first formed. This is a real methodology question, not yet a confirmed bug: next step is to test a bias-at-retest-time variant (filter using monthlyBiasPerWeeklyBar[touchWeeklyIdx] instead of [ob.barIndex]) and compare results."
+    }
+  ]
 }
