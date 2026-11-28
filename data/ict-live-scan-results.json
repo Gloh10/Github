@@ -1,0 +1,90 @@
+{
+  "generatedAt": "2026-11-28T19:44:06.239Z",
+  "caveat": "Confidence tiers are the BACKTESTED win rate for that direction on SPY/QQQ only (see data/ict-htf-backtest-results.json) -- not independently validated per individual stock. GEV excluded this cycle (OHLC data issue, close-only data saved by mistake -- re-fetch properly next cycle).",
+  "setups": [
+    {
+      "ticker": "MSFT",
+      "direction": "long",
+      "status": "approaching",
+      "obLow": 477.1505,
+      "obHigh": 492.66,
+      "currentPrice": 492.85,
+      "distancePct": 1.6384128651937668,
+      "stopPrice": 477.1505,
+      "riskPct": 3.185451963071929,
+      "monthlyBias": "long",
+      "weeksSinceObFormed": 14
+    },
+    {
+      "ticker": "MP",
+      "direction": "long",
+      "status": "approaching",
+      "obLow": 31.3012,
+      "obHigh": 33.98,
+      "currentPrice": 35.81,
+      "distancePct": 9.70999307610768,
+      "stopPrice": 31.3012,
+      "riskPct": 12.590896397654289,
+      "monthlyBias": "long",
+      "weeksSinceObFormed": 73
+    },
+    {
+      "ticker": "CEG",
+      "direction": "long",
+      "status": "approaching",
+      "obLow": 201.44,
+      "obHigh": 217.21,
+      "currentPrice": 238.1,
+      "distancePct": 13.746566344201606,
+      "stopPrice": 201.44,
+      "riskPct": 15.396892062158757,
+      "monthlyBias": "long",
+      "weeksSinceObFormed": 84
+    },
+    {
+      "ticker": "META",
+      "direction": "long",
+      "status": "approaching",
+      "obLow": 520.26,
+      "obHigh": 608.64,
+      "currentPrice": 628.96,
+      "distancePct": 11.428824519443703,
+      "stopPrice": 520.26,
+      "riskPct": 17.282498092088534,
+      "monthlyBias": "long",
+      "weeksSinceObFormed": 35
+    },
+    {
+      "ticker": "AAPL",
+      "direction": "long",
+      "status": "approaching",
+      "obLow": 273.75,
+      "obHigh": 302.42,
+      "currentPrice": 358.54,
+      "distancePct": 24.456323654476968,
+      "stopPrice": 273.75,
+      "riskPct": 23.648686339041674,
+      "monthlyBias": "long",
+      "weeksSinceObFormed": 22
+    },
+    {
+      "ticker": "LEU",
+      "direction": "long",
+      "status": "approaching",
+      "obLow": 49.4001,
+      "obHigh": 68.1899,
+      "currentPrice": 85.43,
+      "distancePct": 45.301471213538576,
+      "stopPrice": 49.4001,
+      "riskPct": 42.174762963830034,
+      "monthlyBias": "long",
+      "weeksSinceObFormed": 86
+    }
+  ],
+  "noSetup": [
+    "VST: no active monthly bias right now",
+    "PLTR: no active monthly bias right now",
+    "CLS: no active monthly bias right now",
+    "MRVL: no active monthly bias right now"
+  ]
+}
