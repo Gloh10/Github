@@ -1,122 +1,312 @@
 {
-  "generatedAt": "2026-11-17T22:32:38.157Z",
-  "instrument": "SPY",
-  "caveat": "Single instrument (SPY) tested so far; cross-validation on QQQ and individual names deferred (TradingView daily quota exhausted). Strategy B's n=9 is too small to draw any conclusion. Strategy A/A2's open-ended 'nearest pivot' target concentrates ~66-70% of total R in the top 5 of ~30 trades -- see fixedRVariants for a cleaner, non-outlier-dependent read on entry quality. Long-side win rate is likely inflated by SPY's secular uptrend; the short-side results (which fight that trend) are the more meaningful test of the methodology's actual edge.",
-  "dataRange": {
-    "from": "1993-01-29",
-    "to": "2026-11-17"
-  },
-  "bars": {
-    "daily": 8509,
-    "weekly": 1765,
-    "monthly": 407
-  },
-  "strategyA": {
-    "stats": {
-      "totalTrades": 31,
-      "wins": 25,
-      "losses": 6,
-      "winRate": 0.8064516129032258,
-      "avgR": 3.9505771562915677,
-      "totalR": 122.4678918450386,
-      "maxDrawdownPct": 1.9899999999999984,
-      "finalEquity": 315.63701294538356
-    },
-    "avgHoldingDays": 29.646505376344088,
-    "byDirection": {
-      "long": {
-        "n": 16,
-        "winRate": 1,
-        "totalR": 107.2668042835108
-      },
-      "short": {
-        "n": 15,
-        "winRate": 0.6,
-        "totalR": 15.201087561527803
-      }
-    },
-    "trades": 31
-  },
-  "strategyA_fixedRVariants": [
-    {
-      "fixedR": 1.5,
-      "trades": 33,
-      "winRate": 0.8181818181818182,
-      "avgR": 1.0454545454545452,
-      "totalR": 34.49999999999999
-    },
-    {
-      "fixedR": 2,
-      "trades": 33,
-      "winRate": 0.7878787878787878,
-      "avgR": 1.3636363636363635,
-      "totalR": 45
-    },
-    {
-      "fixedR": 3,
-      "trades": 29,
-      "winRate": 0.7241379310344828,
-      "avgR": 1.896551724137931,
-      "totalR": 55
-    }
+  "generatedAt": "2026-11-28T19:26:20.526Z",
+  "instruments": [
+    "SPY",
+    "QQQ"
   ],
-  "strategyA2_bprConfluence": {
-    "stats": {
-      "totalTrades": 27,
-      "wins": 21,
-      "losses": 6,
-      "winRate": 0.7777777777777778,
-      "avgR": 3.3209019862588205,
-      "totalR": 89.66435362898815,
-      "maxDrawdownPct": 1.9899999999999984,
-      "finalEquity": 232.74857869858886
-    },
-    "avgHoldingDays": 29.74074074074074,
-    "byDirection": {
-      "long": {
-        "n": 12,
-        "winRate": 1,
-        "totalR": 74.46326606746035
-      },
-      "short": {
-        "n": 15,
-        "winRate": 0.6,
-        "totalR": 15.201087561527803
-      }
-    },
-    "trades": 27
-  },
-  "strategyB": {
-    "stats": {
-      "totalTrades": 9,
-      "wins": 2,
-      "losses": 7,
-      "winRate": 0.2222222222222222,
-      "avgR": -0.1111111111111111,
-      "totalR": -1,
-      "maxDrawdownPct": 6.793465209301005,
-      "finalEquity": 98.88281275945256
-    },
-    "avgHoldingDays": 5.555555555555555,
-    "byDirection": {
-      "long": {
-        "n": 2,
-        "winRate": 0,
-        "totalR": -2
-      },
-      "short": {
-        "n": 7,
-        "winRate": 0.2857142857142857,
-        "totalR": 1
-      }
-    },
-    "trades": 9
-  },
-  "buyAndHoldFinalEquity": 1666.9852974646094,
+  "caveat": "Two instruments now tested (SPY added first; QQQ added once the user upgraded their TradingView subscription, resolving the prior week-long data quota/connector-availability gap). Both are broad US equity index ETFs with a strong secular uptrend, so they don't yet stress-test the long-side-inflation confound the way a flat/range-bound instrument (EFA, EWJ) or a two-sided one (GLD, IWM) would -- those remain the next priority. Strategy B's trade counts remain small on both instruments, too small to draw firm conclusions. Strategy A/A2's open-ended 'nearest pivot' target concentrates most total R in a handful of outlier trades on SPY -- see fixedRVariants for the cleaner, non-outlier-dependent read on entry quality, and compare SPY vs QQQ's fixed-R win rates and long/short splits directly before concluding anything.",
   "codeReviewNotes": [
     {
       "date": "2026-11-22",
       "note": "TradingView fetches for QQQ/GLD/EFA/IWM failed repeatedly this week (session restarts cut off the call 5 days running, Nov 18-22) -- no new instrument added, still SPY-only. Used the day instead to review htfIct.ts/htfStrategies.ts correctness on existing SPY data (zero external dependency): (1) findOrderBlocks' backward-scan-for-opposite-candle has no explicit distance cap, which is theoretically loose, but on SPY weekly data it never actually reaches far -- median 1 bar back, max 9, 0% over 10 bars -- so not a practical problem here, just a theoretical one worth re-checking once a second instrument is added. (2) Checked whether monthly bias can flip between an order block forming and it later getting retested (Strategy A filters candidates using bias AT OB-FORMATION TIME, not at retest/entry time) -- on SPY, bias never flipped from one real direction to the opposite by retest time, but it DID reset to null (no active bias) in 47 of 148 qualifying retested cases (32%) -- meaning roughly a third of Strategy A's trades enter on a bias signal that had already gone stale/undetermined by the time of actual entry, even though it was valid when the OB first formed. This is a real methodology question, not yet a confirmed bug: next step is to test a bias-at-retest-time variant (filter using monthlyBiasPerWeeklyBar[touchWeeklyIdx] instead of [ob.barIndex]) and compare results."
     }
-  ]
+  ],
+  "SPY": {
+    "dataRange": {
+      "from": "1993-01-29",
+      "to": "2026-11-17"
+    },
+    "bars": {
+      "daily": 8509,
+      "weekly": 1765,
+      "monthly": 407
+    },
+    "strategyA": {
+      "stats": {
+        "totalTrades": 31,
+        "wins": 25,
+        "losses": 6,
+        "winRate": 0.8064516129032258,
+        "avgR": 3.9505771562915677,
+        "totalR": 122.4678918450386,
+        "maxDrawdownPct": 1.9899999999999984,
+        "finalEquity": 315.63701294538356
+      },
+      "avgHoldingDays": 29.646505376344088,
+      "byDirection": {
+        "long": {
+          "n": 16,
+          "winRate": 1,
+          "totalR": 107.2668042835108
+        },
+        "short": {
+          "n": 15,
+          "winRate": 0.6,
+          "totalR": 15.201087561527803
+        }
+      },
+      "trades": 31
+    },
+    "strategyA_fixedRVariants": [
+      {
+        "fixedR": 1.5,
+        "trades": 33,
+        "winRate": 0.8181818181818182,
+        "avgR": 1.0454545454545452,
+        "totalR": 34.49999999999999,
+        "byDirection": {
+          "long": {
+            "n": 18,
+            "winRate": 0.9444444444444444,
+            "totalR": 24.499999999999996
+          },
+          "short": {
+            "n": 15,
+            "winRate": 0.6666666666666666,
+            "totalR": 10.000000000000004
+          }
+        }
+      },
+      {
+        "fixedR": 2,
+        "trades": 33,
+        "winRate": 0.7878787878787878,
+        "avgR": 1.3636363636363635,
+        "totalR": 45,
+        "byDirection": {
+          "long": {
+            "n": 18,
+            "winRate": 0.8888888888888888,
+            "totalR": 30
+          },
+          "short": {
+            "n": 15,
+            "winRate": 0.6666666666666666,
+            "totalR": 15
+          }
+        }
+      },
+      {
+        "fixedR": 3,
+        "trades": 29,
+        "winRate": 0.7241379310344828,
+        "avgR": 1.896551724137931,
+        "totalR": 55,
+        "byDirection": {
+          "long": {
+            "n": 16,
+            "winRate": 0.9375,
+            "totalR": 44
+          },
+          "short": {
+            "n": 13,
+            "winRate": 0.46153846153846156,
+            "totalR": 11
+          }
+        }
+      }
+    ],
+    "strategyA2_bprConfluence": {
+      "stats": {
+        "totalTrades": 27,
+        "wins": 21,
+        "losses": 6,
+        "winRate": 0.7777777777777778,
+        "avgR": 3.3209019862588205,
+        "totalR": 89.66435362898815,
+        "maxDrawdownPct": 1.9899999999999984,
+        "finalEquity": 232.74857869858886
+      },
+      "avgHoldingDays": 29.74074074074074,
+      "byDirection": {
+        "long": {
+          "n": 12,
+          "winRate": 1,
+          "totalR": 74.46326606746035
+        },
+        "short": {
+          "n": 15,
+          "winRate": 0.6,
+          "totalR": 15.201087561527803
+        }
+      },
+      "trades": 27
+    },
+    "strategyB": {
+      "stats": {
+        "totalTrades": 9,
+        "wins": 2,
+        "losses": 7,
+        "winRate": 0.2222222222222222,
+        "avgR": -0.1111111111111111,
+        "totalR": -1,
+        "maxDrawdownPct": 6.793465209301005,
+        "finalEquity": 98.88281275945256
+      },
+      "avgHoldingDays": 5.555555555555555,
+      "byDirection": {
+        "long": {
+          "n": 2,
+          "winRate": 0,
+          "totalR": -2
+        },
+        "short": {
+          "n": 7,
+          "winRate": 0.2857142857142857,
+          "totalR": 1
+        }
+      },
+      "trades": 9
+    },
+    "buyAndHoldFinalEquity": 1666.9852974646094
+  },
+  "QQQ": {
+    "dataRange": {
+      "from": "1999-03-10",
+      "to": "2026-11-27"
+    },
+    "bars": {
+      "daily": 6974,
+      "weekly": 1447,
+      "monthly": 333
+    },
+    "strategyA": {
+      "stats": {
+        "totalTrades": 31,
+        "wins": 21,
+        "losses": 10,
+        "winRate": 0.6774193548387096,
+        "avgR": 5.901231343945972,
+        "totalR": 182.93817166232515,
+        "maxDrawdownPct": 1.9900000000000009,
+        "finalEquity": 495.0450722088602
+      },
+      "avgHoldingDays": 25.967741935483872,
+      "byDirection": {
+        "long": {
+          "n": 17,
+          "winRate": 0.8235294117647058,
+          "totalR": 122.88097889029224
+        },
+        "short": {
+          "n": 14,
+          "winRate": 0.5,
+          "totalR": 60.05719277203291
+        }
+      },
+      "trades": 31
+    },
+    "strategyA_fixedRVariants": [
+      {
+        "fixedR": 1.5,
+        "trades": 32,
+        "winRate": 0.65625,
+        "avgR": 0.640625000000002,
+        "totalR": 20.500000000000064,
+        "byDirection": {
+          "long": {
+            "n": 18,
+            "winRate": 0.8333333333333334,
+            "totalR": 19.500000000000004
+          },
+          "short": {
+            "n": 14,
+            "winRate": 0.42857142857142855,
+            "totalR": 1.0000000000000595
+          }
+        }
+      },
+      {
+        "fixedR": 2,
+        "trades": 32,
+        "winRate": 0.625,
+        "avgR": 0.875,
+        "totalR": 28,
+        "byDirection": {
+          "long": {
+            "n": 18,
+            "winRate": 0.7777777777777778,
+            "totalR": 24
+          },
+          "short": {
+            "n": 14,
+            "winRate": 0.42857142857142855,
+            "totalR": 4
+          }
+        }
+      },
+      {
+        "fixedR": 3,
+        "trades": 31,
+        "winRate": 0.5806451612903226,
+        "avgR": 1.3225806451612903,
+        "totalR": 41,
+        "byDirection": {
+          "long": {
+            "n": 17,
+            "winRate": 0.7058823529411765,
+            "totalR": 31
+          },
+          "short": {
+            "n": 14,
+            "winRate": 0.42857142857142855,
+            "totalR": 10
+          }
+        }
+      }
+    ],
+    "strategyA2_bprConfluence": {
+      "stats": {
+        "totalTrades": 28,
+        "wins": 18,
+        "losses": 10,
+        "winRate": 0.6428571428571429,
+        "avgR": 5.804209977890317,
+        "totalR": 162.5178793809289,
+        "maxDrawdownPct": 1.9900000000000009,
+        "finalEquity": 407.26073336621255
+      },
+      "avgHoldingDays": 25.571428571428573,
+      "byDirection": {
+        "long": {
+          "n": 15,
+          "winRate": 0.8,
+          "totalR": 111.9112360594453
+        },
+        "short": {
+          "n": 13,
+          "winRate": 0.46153846153846156,
+          "totalR": 50.6066433214836
+        }
+      },
+      "trades": 28
+    },
+    "strategyB": {
+      "stats": {
+        "totalTrades": 10,
+        "wins": 0,
+        "losses": 10,
+        "winRate": 0,
+        "avgR": -1,
+        "totalR": -10,
+        "maxDrawdownPct": 9.561792499119548,
+        "finalEquity": 90.43820750088045
+      },
+      "avgHoldingDays": 3.8041666666666663,
+      "byDirection": {
+        "long": {
+          "n": 2,
+          "winRate": 0,
+          "totalR": -2
+        },
+        "short": {
+          "n": 8,
+          "winRate": 0,
+          "totalR": -8
+        }
+      },
+      "trades": 10
+    },
+    "buyAndHoldFinalEquity": 1274.8886168910649
+  }
 }

@@ -46,97 +46,95 @@ function report(label: string, dailyBars: Bar[], trades: Trade[]) {
   };
 }
 
-const spyDaily = loadBars("data/spy-1d.json");
-const spyWeekly = resampleToWeekly(spyDaily);
-const spyMonthly = resampleToMonthly(spyDaily);
+function runInstrument(symbol: string, dataPath: string) {
+  const daily = loadBars(dataPath);
+  const weekly = resampleToWeekly(daily);
+  const monthly = resampleToMonthly(daily);
 
-console.log(`SPY: ${spyDaily.length} daily bars, ${spyWeekly.length} weekly bars, ${spyMonthly.length} monthly bars`);
-console.log(`Range: ${new Date(spyDaily[0]!.t * 1000).toISOString().slice(0, 10)} to ${new Date(spyDaily[spyDaily.length - 1]!.t * 1000).toISOString().slice(0, 10)}\n`);
+  console.log("=".repeat(100));
+  console.log(`INSTRUMENT: ${symbol}`);
+  console.log("=".repeat(100));
+  console.log(`${symbol}: ${daily.length} daily bars, ${weekly.length} weekly bars, ${monthly.length} monthly bars`);
+  console.log(`Range: ${new Date(daily[0]!.t * 1000).toISOString().slice(0, 10)} to ${new Date(daily[daily.length - 1]!.t * 1000).toISOString().slice(0, 10)}\n`);
 
-// Monthly bias computed off WEEKLY bars (prior month's H/L swept+reclaimed by a weekly close).
-const monthlyBiasPerWeeklyBar = computePeriodBias(spyWeekly, monthKeyFn, 4);
-// Weekly bias computed off DAILY bars (prior week's H/L swept+reclaimed by a daily close).
-const weeklyBiasPerDailyBar = computePeriodBias(spyDaily, weekKeyFn, 5);
+  const monthlyBiasPerWeeklyBar = computePeriodBias(weekly, monthKeyFn, 4);
+  const weeklyBiasPerDailyBar = computePeriodBias(daily, weekKeyFn, 5);
 
-const biasCoverageMonthly = monthlyBiasPerWeeklyBar.filter((b) => b !== null).length;
-const biasCoverageWeekly = weeklyBiasPerDailyBar.filter((b) => b !== null).length;
-console.log(`Monthly bias set on ${biasCoverageMonthly}/${spyWeekly.length} weekly bars (${((biasCoverageMonthly / spyWeekly.length) * 100).toFixed(0)}%)`);
-console.log(`Weekly bias set on ${biasCoverageWeekly}/${spyDaily.length} daily bars (${((biasCoverageWeekly / spyDaily.length) * 100).toFixed(0)}%)\n`);
+  const biasCoverageMonthly = monthlyBiasPerWeeklyBar.filter((b) => b !== null).length;
+  const biasCoverageWeekly = weeklyBiasPerDailyBar.filter((b) => b !== null).length;
+  console.log(`Monthly bias set on ${biasCoverageMonthly}/${weekly.length} weekly bars (${((biasCoverageMonthly / weekly.length) * 100).toFixed(0)}%)`);
+  console.log(`Weekly bias set on ${biasCoverageWeekly}/${daily.length} daily bars (${((biasCoverageWeekly / daily.length) * 100).toFixed(0)}%)\n`);
 
-// --- Strategy A: Monthly bias + Weekly Order Block entry (position trade) ---
-const sigA = buildMonthlyBiasWeeklyObSignals(spyDaily, spyWeekly, monthlyBiasPerWeeklyBar, {
-  weeklyPivotConfirm: 3,
-  fallbackTargetR: 3,
-});
-const tradesA = simulateTrades(spyDaily, sigA);
-const resultA = report("STRATEGY A: Monthly bias + Weekly Order Block entry (daily resolution)", spyDaily, tradesA);
+  const sigA = buildMonthlyBiasWeeklyObSignals(daily, weekly, monthlyBiasPerWeeklyBar, { weeklyPivotConfirm: 3, fallbackTargetR: 3 });
+  const tradesA = simulateTrades(daily, sigA);
+  const resultA = report(`${symbol} STRATEGY A: Monthly bias + Weekly Order Block entry (daily resolution)`, daily, tradesA);
 
-// --- Strategy A, fixed-R target variant (no open-ended "nearest pivot" target) ---
-// Isolates entry-quality edge from target-selection luck: the "nearest weekly
-// pivot" target in Strategy A is occasionally very far away, producing a few
-// huge-R outlier trades that can dominate total R without reflecting typical
-// trade quality. This variant uses a plain fixed R-multiple target throughout.
-console.log("Strategy A outlier check: top trades by R can dominate total R when the target is an open-ended\n'nearest liquidity pool' rather than fixed -- testing fixed-R variants to isolate genuine entry edge:\n");
-for (const fixedR of [1.5, 2, 3]) {
-  const sigFixed = buildMonthlyBiasWeeklyObSignals(spyDaily, spyWeekly, monthlyBiasPerWeeklyBar, {
-    weeklyPivotConfirm: 3,
-    fallbackTargetR: fixedR,
-    disablePivotTarget: true,
+  console.log(`${symbol} fixed-R variants (isolating entry edge from open-ended-target outlier risk):\n`);
+  const fixedRResults = [1.5, 2, 3].map((fixedR) => {
+    const sigFixed = buildMonthlyBiasWeeklyObSignals(daily, weekly, monthlyBiasPerWeeklyBar, {
+      weeklyPivotConfirm: 3,
+      fallbackTargetR: fixedR,
+      disablePivotTarget: true,
+    });
+    const tradesFixed = simulateTrades(daily, sigFixed);
+    const r = report(`${symbol} STRATEGY A (fixed ${fixedR}R target only)`, daily, tradesFixed);
+    return { fixedR, trades: tradesFixed.length, winRate: r.stats.winRate, avgR: r.stats.avgR, totalR: r.stats.totalR, byDirection: r.byDirection };
   });
-  const tradesFixed = simulateTrades(spyDaily, sigFixed);
-  report(`STRATEGY A (fixed ${fixedR}R target only, no open-ended pivot target)`, spyDaily, tradesFixed);
+  console.log();
+
+  const sigA2 = buildMonthlyBiasWeeklyObSignals(daily, weekly, monthlyBiasPerWeeklyBar, {
+    weeklyPivotConfirm: 3,
+    fallbackTargetR: 3,
+    requireBprConfluence: true,
+  });
+  const tradesA2 = simulateTrades(daily, sigA2);
+  const resultA2 = report(`${symbol} STRATEGY A2: Order Block + BPR confluence (Unicorn-style)`, daily, tradesA2);
+
+  const sigB = buildWeeklyBiasDailyOteSignals(daily, weeklyBiasPerDailyBar, { dailyPivotConfirm: 3, targetR: 3 });
+  const tradesB = simulateTrades(daily, sigB);
+  const resultB = report(`${symbol} STRATEGY B: Weekly bias + Daily OTE entry (daily resolution)`, daily, tradesB);
+
+  const bhCurve = buyAndHoldCurve(daily);
+  const bhFinal = bhCurve[bhCurve.length - 1]!.equity;
+  console.log(`${symbol} BENCHMARK: Buy-and-hold -- final equity (100 start): ${bhFinal.toFixed(1)}\n`);
+
+  return {
+    dataRange: { from: new Date(daily[0]!.t * 1000).toISOString().slice(0, 10), to: new Date(daily[daily.length - 1]!.t * 1000).toISOString().slice(0, 10) },
+    bars: { daily: daily.length, weekly: weekly.length, monthly: monthly.length },
+    strategyA: { ...resultA, trades: tradesA.length },
+    strategyA_fixedRVariants: fixedRResults,
+    strategyA2_bprConfluence: { ...resultA2, trades: tradesA2.length },
+    strategyB: { ...resultB, trades: tradesB.length },
+    buyAndHoldFinalEquity: bhFinal,
+  };
 }
-console.log();
 
-// --- Strategy A2: same, but requiring BPR confluence (Unicorn-style higher confidence filter) ---
-const sigA2 = buildMonthlyBiasWeeklyObSignals(spyDaily, spyWeekly, monthlyBiasPerWeeklyBar, {
-  weeklyPivotConfirm: 3,
-  fallbackTargetR: 3,
-  requireBprConfluence: true,
-});
-const tradesA2 = simulateTrades(spyDaily, sigA2);
-const resultA2 = report("STRATEGY A2: Strategy A filtered to Order Block + BPR confluence (Unicorn-style)", spyDaily, tradesA2);
+const spyResults = runInstrument("SPY", "data/spy-1d.json");
+const qqqResults = runInstrument("QQQ", "data/qqq-1d.json");
 
-// --- Strategy B: Weekly bias + Daily OTE entry (swing trade) ---
-const sigB = buildWeeklyBiasDailyOteSignals(spyDaily, weeklyBiasPerDailyBar, { dailyPivotConfirm: 3, targetR: 3 });
-const tradesB = simulateTrades(spyDaily, sigB);
-const resultB = report("STRATEGY B: Weekly bias + Daily OTE entry (daily resolution)", spyDaily, tradesB);
-
-// --- Benchmark: buy and hold ---
-const bhCurve = buyAndHoldCurve(spyDaily);
-const bhFinal = bhCurve[bhCurve.length - 1]!.equity;
-console.log("-".repeat(100));
-console.log(`BENCHMARK: Buy-and-hold SPY over the same period -- final equity (100 start): ${bhFinal.toFixed(1)}`);
-console.log("-".repeat(100));
-
-const fixedRResults = [1.5, 2, 3].map((fixedR) => {
-  const sigFixed = buildMonthlyBiasWeeklyObSignals(spyDaily, spyWeekly, monthlyBiasPerWeeklyBar, {
-    weeklyPivotConfirm: 3,
-    fallbackTargetR: fixedR,
-    disablePivotTarget: true,
-  });
-  const tradesFixed = simulateTrades(spyDaily, sigFixed);
-  const stats = computeStats(tradesFixed, buildEquityCurve(spyDaily, tradesFixed));
-  return { fixedR, trades: tradesFixed.length, winRate: stats.winRate, avgR: stats.avgR, totalR: stats.totalR };
-});
+// Preserve any code-review notes already on file from prior cycles.
+let priorNotes: unknown[] = [];
+try {
+  const prior = JSON.parse(readFileSync("data/ict-htf-backtest-results.json", "utf-8"));
+  priorNotes = prior.codeReviewNotes ?? [];
+} catch {
+  priorNotes = [];
+}
 
 writeFileSync(
   "data/ict-htf-backtest-results.json",
   JSON.stringify(
     {
       generatedAt: new Date().toISOString(),
-      instrument: "SPY",
-      caveat: "Single instrument (SPY) tested so far; cross-validation on QQQ and individual names deferred (TradingView daily quota exhausted). Strategy B's n=9 is too small to draw any conclusion. Strategy A/A2's open-ended 'nearest pivot' target concentrates ~66-70% of total R in the top 5 of ~30 trades -- see fixedRVariants for a cleaner, non-outlier-dependent read on entry quality. Long-side win rate is likely inflated by SPY's secular uptrend; the short-side results (which fight that trend) are the more meaningful test of the methodology's actual edge.",
-      dataRange: { from: new Date(spyDaily[0]!.t * 1000).toISOString().slice(0, 10), to: new Date(spyDaily[spyDaily.length - 1]!.t * 1000).toISOString().slice(0, 10) },
-      bars: { daily: spyDaily.length, weekly: spyWeekly.length, monthly: spyMonthly.length },
-      strategyA: { ...resultA, trades: tradesA.length },
-      strategyA_fixedRVariants: fixedRResults,
-      strategyA2_bprConfluence: { ...resultA2, trades: tradesA2.length },
-      strategyB: { ...resultB, trades: tradesB.length },
-      buyAndHoldFinalEquity: bhFinal,
+      instruments: ["SPY", "QQQ"],
+      caveat:
+        "Two instruments now tested (SPY added first; QQQ added once the user upgraded their TradingView subscription, resolving the prior week-long data quota/connector-availability gap). Both are broad US equity index ETFs with a strong secular uptrend, so they don't yet stress-test the long-side-inflation confound the way a flat/range-bound instrument (EFA, EWJ) or a two-sided one (GLD, IWM) would -- those remain the next priority. Strategy B's trade counts remain small on both instruments, too small to draw firm conclusions. Strategy A/A2's open-ended 'nearest pivot' target concentrates most total R in a handful of outlier trades on SPY -- see fixedRVariants for the cleaner, non-outlier-dependent read on entry quality, and compare SPY vs QQQ's fixed-R win rates and long/short splits directly before concluding anything.",
+      codeReviewNotes: priorNotes,
+      SPY: spyResults,
+      QQQ: qqqResults,
     },
     null,
     2,
   ),
 );
-console.log("\nFull results written to data/ict-htf-backtest-results.json");
+console.log("Full results written to data/ict-htf-backtest-results.json");
