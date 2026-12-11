@@ -9,14 +9,18 @@ function parseMinutesOfDay(hhmm: string): number | null {
   return hours * 60 + minutes
 }
 
-/** Minutes spent in the trade (entry → exit), assuming same-day unless exit is earlier (crossed midnight). */
+/**
+ * Minutes spent in the trade (entry → exit). If exit comes out earlier than entry, that's
+ * almost always a mistyped time rather than a genuine overnight hold for a day-trading
+ * journal, so the trade is excluded rather than guessing it wrapped past midnight.
+ */
 function tradeDurationMinutes(trade: Trade): number | null {
   if (!trade.exitTime) return null
   const entry = parseMinutesOfDay(trade.time)
   const exit = parseMinutesOfDay(trade.exitTime)
   if (entry === null || exit === null) return null
   const diff = exit - entry
-  return diff >= 0 ? diff : diff + 24 * 60
+  return diff >= 0 ? diff : null
 }
 
 function average(values: number[]): number | null {
@@ -24,43 +28,43 @@ function average(values: number[]): number | null {
   return values.reduce((sum, v) => sum + v, 0) / values.length
 }
 
-export interface HourStat {
-  hour: number // 0-23
-  trades: number
-  wins: number
-  losses: number
-}
-
-/** Win/loss counts bucketed by entry hour, for hours with at least one decided (win/loss) trade. */
-export function getHourOfDayStats(trades: Trade[]): HourStat[] {
-  const buckets = new Map<number, { wins: number; losses: number }>()
-  for (const t of trades) {
-    if (t.outcome !== 'win' && t.outcome !== 'loss') continue
-    const minutes = parseMinutesOfDay(t.time)
-    if (minutes === null) continue
-    const hour = Math.floor(minutes / 60)
-    const entry = buckets.get(hour) ?? { wins: 0, losses: 0 }
-    if (t.outcome === 'win') entry.wins += 1
-    else entry.losses += 1
-    buckets.set(hour, entry)
-  }
-  return [...buckets.entries()]
-    .map(([hour, { wins, losses }]) => ({ hour, trades: wins + losses, wins, losses }))
-    .sort((a, b) => a.hour - b.hour)
-}
-
-export function formatHour(hour: number): string {
+export function formatTime(hhmm: string): string {
+  const minutes = parseMinutesOfDay(hhmm)
+  if (minutes === null) return hhmm
+  const hour = Math.floor(minutes / 60) % 24
+  const min = minutes % 60
   const period = hour < 12 ? 'AM' : 'PM'
   const display = hour % 12 === 0 ? 12 : hour % 12
-  return `${display}:00 ${period}`
+  return `${display}:${String(min).padStart(2, '0')} ${period}`
+}
+
+export interface RecurringTime {
+  time: string // HH:MM
+  label: string // formatted, e.g. "9:35 AM"
+  count: number
+}
+
+/** Exact entry/exit times (not hour buckets) that repeat across 2+ trades of the given outcome. */
+function getRecurringTimes(trades: Trade[], field: 'time' | 'exitTime'): RecurringTime[] {
+  const counts = new Map<string, number>()
+  for (const t of trades) {
+    const value = t[field]
+    if (!value) continue
+    counts.set(value, (counts.get(value) ?? 0) + 1)
+  }
+  return [...counts.entries()]
+    .map(([time, count]) => ({ time, label: formatTime(time), count }))
+    .filter((t) => t.count >= 2)
+    .sort((a, b) => b.count - a.count || a.time.localeCompare(b.time))
 }
 
 export interface AdvancedStats {
   avgWinDurationMin: number | null
   avgLossDurationMin: number | null
-  hourStats: HourStat[]
-  bestWinHourLabel: string | null
-  worstLossHourLabel: string | null
+  recurringWinEntryTimes: RecurringTime[]
+  recurringLossEntryTimes: RecurringTime[]
+  recurringWinExitTimes: RecurringTime[]
+  recurringLossExitTimes: RecurringTime[]
   avgRR: number | null
   avgRRWin: number | null
   avgRRLoss: number | null
@@ -78,10 +82,6 @@ export function getAdvancedStats(trades: Trade[]): AdvancedStats {
 
   const winDurations = wins.map(tradeDurationMinutes).filter((d): d is number => d !== null)
   const lossDurations = losses.map(tradeDurationMinutes).filter((d): d is number => d !== null)
-
-  const hourStats = getHourOfDayStats(trades)
-  const bestWinHour = hourStats.filter((h) => h.wins > 0).sort((a, b) => b.wins - a.wins)[0]
-  const worstLossHour = hourStats.filter((h) => h.losses > 0).sort((a, b) => b.losses - a.losses)[0]
 
   const rrValues = trades.map((t) => t.riskReward).filter((rr): rr is number => rr !== null)
   const rrWinValues = wins.map((t) => t.riskReward).filter((rr): rr is number => rr !== null)
@@ -125,9 +125,10 @@ export function getAdvancedStats(trades: Trade[]): AdvancedStats {
   return {
     avgWinDurationMin: average(winDurations),
     avgLossDurationMin: average(lossDurations),
-    hourStats,
-    bestWinHourLabel: bestWinHour ? formatHour(bestWinHour.hour) : null,
-    worstLossHourLabel: worstLossHour ? formatHour(worstLossHour.hour) : null,
+    recurringWinEntryTimes: getRecurringTimes(wins, 'time'),
+    recurringLossEntryTimes: getRecurringTimes(losses, 'time'),
+    recurringWinExitTimes: getRecurringTimes(wins, 'exitTime'),
+    recurringLossExitTimes: getRecurringTimes(losses, 'exitTime'),
     avgRR: average(rrValues),
     avgRRWin: average(rrWinValues),
     avgRRLoss: average(rrLossValues),

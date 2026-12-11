@@ -1,5 +1,5 @@
 import type { Trade } from '../types'
-import { formatDuration, formatHour, getAdvancedStats } from '../lib/advancedStats'
+import { formatDuration, getAdvancedStats, type RecurringTime } from '../lib/advancedStats'
 
 function Tile({
   label,
@@ -21,9 +21,33 @@ function Tile({
   )
 }
 
+function TimeList({ title, times, accent }: { title: string; times: RecurringTime[]; accent: string }) {
+  return (
+    <div>
+      <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</h4>
+      {times.length === 0 ? (
+        <p className="text-sm text-slate-600">No repeats yet</p>
+      ) : (
+        <ul className="space-y-1.5">
+          {times.map((t) => (
+            <li key={t.time} className="flex items-center justify-between text-sm">
+              <span className="text-slate-300">{t.label}</span>
+              <span className={`font-semibold ${accent}`}>{t.count}×</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 export function AdvancedStats({ trades }: { trades: Trade[] }) {
   const stats = getAdvancedStats(trades)
-  const maxHourTrades = Math.max(1, ...stats.hourStats.map((h) => h.trades))
+  const hasRecurringTimes =
+    stats.recurringWinEntryTimes.length > 0 ||
+    stats.recurringLossEntryTimes.length > 0 ||
+    stats.recurringWinExitTimes.length > 0 ||
+    stats.recurringLossExitTimes.length > 0
 
   return (
     <div className="mt-6">
@@ -81,47 +105,21 @@ export function AdvancedStats({ trades }: { trades: Trade[] }) {
         />
       </div>
 
-      {stats.hourStats.length > 0 ? (
+      {hasRecurringTimes ? (
         <div className="mt-6 rounded-xl border border-slate-800 bg-slate-900 p-4">
-          <h3 className="mb-3 text-sm font-semibold text-slate-200">Performance by time of day</h3>
-
-          {(stats.bestWinHourLabel || stats.worstLossHourLabel) && (
-            <div className="mb-4 space-y-2">
-              {stats.bestWinHourLabel && (
-                <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">
-                  Most wins happen around <span className="font-semibold">{stats.bestWinHourLabel}</span>
-                </div>
-              )}
-              {stats.worstLossHourLabel && (
-                <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">
-                  Most losses happen around <span className="font-semibold">{stats.worstLossHourLabel}</span>
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="space-y-2">
-            {stats.hourStats.map((h) => (
-              <div key={h.hour}>
-                <div className="mb-1 flex items-center justify-between text-sm">
-                  <span className="text-slate-300">{formatHour(h.hour)}</span>
-                  <span className="text-slate-500">
-                    {h.wins}W {h.losses}L
-                  </span>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
-                  <div
-                    className={`h-full rounded-full ${h.wins >= h.losses ? 'bg-emerald-500' : 'bg-rose-500'}`}
-                    style={{ width: `${Math.max(6, (h.trades / maxHourTrades) * 100)}%` }}
-                  />
-                </div>
-              </div>
-            ))}
+          <h3 className="mb-1 text-sm font-semibold text-slate-200">Recurring trade times</h3>
+          <p className="mb-4 text-xs text-slate-600">Exact entry/exit times that show up on 2 or more trades.</p>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <TimeList title="Winning entries" times={stats.recurringWinEntryTimes} accent="text-emerald-400" />
+            <TimeList title="Losing entries" times={stats.recurringLossEntryTimes} accent="text-rose-400" />
+            <TimeList title="Winning exits" times={stats.recurringWinExitTimes} accent="text-emerald-400" />
+            <TimeList title="Losing exits" times={stats.recurringLossExitTimes} accent="text-rose-400" />
           </div>
         </div>
       ) : (
         <p className="mt-3 text-xs text-slate-600">
-          Log entry times with wins/losses to see your best and worst hours of day here.
+          Once you enter or exit at the exact same time on 2+ winning or losing trades, those recurring times show up
+          here.
         </p>
       )}
     </div>
