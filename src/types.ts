@@ -29,9 +29,19 @@ export interface Trade {
 
 export type TradeInput = Omit<Trade, 'id' | 'createdAt' | 'updatedAt' | 'screenshotIds'>
 
+export interface ReviewSession {
+  id: string
+  date: string // YYYY-MM-DD
+  personalNotes: string
+  screenshotIds: string[]
+  createdAt: number
+  updatedAt: number
+}
+
 export interface Screenshot {
   id: string
-  tradeId: string
+  tradeId?: string
+  reviewSessionId?: string
   blob: Blob
   name: string
   type: string

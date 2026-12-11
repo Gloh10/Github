@@ -31,11 +31,13 @@ export async function findSimilarChartDays(
 ): Promise<SimilarDayPair[]> {
   const tradeDateById = new Map(trades.map((t) => [t.id, t.date]))
   const allScreenshots = await getAllScreenshots()
-  const relevant = allScreenshots.filter((s) => tradeDateById.has(s.tradeId))
+  const relevant = allScreenshots.filter((s): s is Screenshot & { tradeId: string } =>
+    s.tradeId !== undefined && tradeDateById.has(s.tradeId),
+  )
 
   const withHash = await Promise.all(
     relevant.map(async (s) => ({
-      screenshot: s,
+      screenshot: s as Screenshot,
       date: tradeDateById.get(s.tradeId) as string,
       hash: await ensureHash(s),
     })),

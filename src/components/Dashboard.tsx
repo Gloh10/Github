@@ -3,6 +3,7 @@ import { getActiveMistakeStreaks, getRecentMistakeFrequency, getStats } from '..
 import { getRecurringNoteThemes } from '../lib/notesInsights'
 import { useDismissedNoteThemes } from '../hooks/useDismissedNoteThemes'
 import { MistakeAlerts } from './MistakeAlerts'
+import { AdvancedStats } from './AdvancedStats'
 
 function StatCard({ label, value, accent }: { label: string; value: string; accent?: string }) {
   return (
@@ -148,6 +149,8 @@ export function Dashboard({ trades }: { trades: Trade[] }) {
           )}
         </div>
       </div>
+
+      <AdvancedStats trades={trades} />
     </div>
   )
 }

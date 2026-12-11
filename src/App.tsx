@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTrades } from './hooks/useTrades'
+import { useReviewSessions } from './hooks/useReviewSessions'
 import { useDismissedNoteThemes } from './hooks/useDismissedNoteThemes'
 import { TradeList } from './components/TradeList'
 import { TradeForm } from './components/TradeForm'
@@ -9,6 +10,9 @@ import { TradeCalendar } from './components/TradeCalendar'
 import { DayOfWeekInsights } from './components/DayOfWeekInsights'
 import { SimilarChartDays } from './components/SimilarChartDays'
 import { NotesLog } from './components/NotesLog'
+import { ReviewSessionList } from './components/ReviewSessionList'
+import { ReviewSessionForm } from './components/ReviewSessionForm'
+import { ReviewSessionDetail } from './components/ReviewSessionDetail'
 import { Dashboard } from './components/Dashboard'
 import { Modal } from './components/Modal'
 import { MistakeAlerts } from './components/MistakeAlerts'
@@ -16,22 +20,32 @@ import { NoteThemeAlerts } from './components/NoteThemeAlerts'
 import { SettingsModal } from './components/SettingsModal'
 import { getActiveMistakeStreaks, getRecentMistakeFrequency } from './lib/insights'
 import { getRecurringNoteThemes } from './lib/notesInsights'
-import { getScreenshotsForTrade } from './lib/db'
-import type { Screenshot, Trade } from './types'
+import { getScreenshotsForTrade, getScreenshotsForReviewSession } from './lib/db'
+import type { ReviewSession, Screenshot, Trade } from './types'
 
-type Tab = 'journal' | 'calendar' | 'notes' | 'dashboard'
+type Tab = 'journal' | 'calendar' | 'notes' | 'review' | 'dashboard'
 type ModalState =
   | { kind: 'new' }
   | { kind: 'edit'; trade: Trade }
   | { kind: 'view'; trade: Trade }
   | { kind: 'day'; date: string }
+  | { kind: 'review-new' }
+  | { kind: 'review-edit'; session: ReviewSession }
+  | { kind: 'review-view'; session: ReviewSession }
   | null
 
 export default function App() {
   const { trades, loading, upsertTrade, removeTrade, saveTradeWithScreenshots } = useTrades()
+  const {
+    sessions: reviewSessions,
+    loading: reviewLoading,
+    removeReviewSession,
+    saveReviewSessionWithScreenshots,
+  } = useReviewSessions()
   const [tab, setTab] = useState<Tab>('journal')
   const [modal, setModal] = useState<ModalState>(null)
   const [detailScreenshots, setDetailScreenshots] = useState<Screenshot[]>([])
+  const [reviewDetailScreenshots, setReviewDetailScreenshots] = useState<Screenshot[]>([])
   const [settingsOpen, setSettingsOpen] = useState(false)
 
   const allConfluences = useMemo(() => Array.from(new Set(trades.flatMap((t) => t.confluences))), [trades])
@@ -55,6 +69,17 @@ export default function App() {
     setModal(null)
   }
 
+  const openReviewView = async (session: ReviewSession) => {
+    setReviewDetailScreenshots(await getScreenshotsForReviewSession(session.id))
+    setModal({ kind: 'review-view', session })
+  }
+
+  const handleDeleteReview = async (id: string) => {
+    if (!confirm('Delete this review session and its screenshots? This cannot be undone.')) return
+    await removeReviewSession(id)
+    setModal(null)
+  }
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
       <header className="border-b border-slate-800">
@@ -71,16 +96,16 @@ export default function App() {
               Settings
             </button>
             <button
-              onClick={() => setModal({ kind: 'new' })}
+              onClick={() => setModal(tab === 'review' ? { kind: 'review-new' } : { kind: 'new' })}
               className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500"
             >
-              + New Trade
+              {tab === 'review' ? '+ New Review' : '+ New Trade'}
             </button>
           </div>
         </div>
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <nav className="flex gap-1 border-t border-slate-800/0">
-            {(['journal', 'calendar', 'notes', 'dashboard'] as Tab[]).map((t) => (
+            {(['journal', 'calendar', 'notes', 'review', 'dashboard'] as Tab[]).map((t) => (
               <button
                 key={t}
                 onClick={() => setTab(t)}
@@ -112,6 +137,12 @@ export default function App() {
           </div>
         ) : tab === 'notes' ? (
           <NotesLog trades={trades} onSelect={openView} />
+        ) : tab === 'review' ? (
+          reviewLoading ? (
+            <div className="py-16 text-center text-sm text-slate-500">Loading…</div>
+          ) : (
+            <ReviewSessionList sessions={reviewSessions} onSelect={openReviewView} />
+          )
         ) : (
           <Dashboard trades={trades} />
         )}
@@ -172,6 +203,46 @@ export default function App() {
                 <TradeCard key={trade.id} trade={trade} onClick={() => openView(trade)} />
               ))}
           </div>
+        </Modal>
+      )}
+
+      {modal?.kind === 'review-new' && (
+        <Modal title="New review session" onClose={() => setModal(null)} wide>
+          <ReviewSessionForm
+            existingScreenshots={[]}
+            onCancel={() => setModal(null)}
+            onSave={async (session, files, removed) => {
+              await saveReviewSessionWithScreenshots(session, files, removed)
+              setModal(null)
+            }}
+          />
+        </Modal>
+      )}
+
+      {modal?.kind === 'review-edit' && (
+        <Modal title="Edit review session" onClose={() => setModal(null)} wide>
+          <ReviewSessionForm
+            initial={modal.session}
+            existingScreenshots={reviewDetailScreenshots}
+            onCancel={() => setModal({ kind: 'review-view', session: modal.session })}
+            onSave={async (session, files, removed) => {
+              await saveReviewSessionWithScreenshots(session, files, removed)
+              setModal(null)
+            }}
+          />
+        </Modal>
+      )}
+
+      {modal?.kind === 'review-view' && (
+        <Modal title={modal.session.date} onClose={() => setModal(null)} wide>
+          <ReviewSessionDetail
+            session={modal.session}
+            onEdit={async () => {
+              setReviewDetailScreenshots(await getScreenshotsForReviewSession(modal.session.id))
+              setModal({ kind: 'review-edit', session: modal.session })
+            }}
+            onDelete={() => handleDeleteReview(modal.session.id)}
+          />
         </Modal>
       )}
 
